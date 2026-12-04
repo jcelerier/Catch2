@@ -4,11 +4,11 @@ on: [push, pull_request]
 
 jobs:
   build:
-    # From macos-14 forward, the baseline "macos-X" image is Arm based,
-    # and not Intel based. Thus this is the newest image we can use for
-    # Intel MacOS CI, and there don't seem to be any plans to keep providing
-    # the Intel based images for free to OSS projects.
-    runs-on: macos-13
+    runs-on: xcode-27
+    env:
+      # Apply to the main build and the projects configured by the extra tests.
+      CMAKE_OSX_ARCHITECTURES: x86_64
+      MACOSX_DEPLOYMENT_TARGET: '13.0'
     strategy:
       matrix:
         cxx:
@@ -24,25 +24,25 @@ jobs:
     - uses: actions/checkout@v4
 
     - name: Configure build
-      working-directory: ${{runner.workspace}}
       env:
         CXX: ${{matrix.cxx}}
-        CXXFLAGS: ${{matrix.cxxflags}}
       run: |
-        cmake -Bbuild -H$GITHUB_WORKSPACE \
+        cmake -S . -B "$RUNNER_TEMP/build" \
               -DCMAKE_BUILD_TYPE=${{matrix.build_type}} \
               -DCMAKE_CXX_STANDARD=${{matrix.std}} \
               -DCMAKE_CXX_STANDARD_REQUIRED=ON \
               -DCATCH_DEVELOPMENT_BUILD=ON \
               -DCATCH_BUILD_EXAMPLES=${{matrix.examples}} \
-              -DCATCH_BUILD_EXTRA_TESTS=${{matrix.examples}}
+              -DCATCH_BUILD_EXTRA_TESTS=${{matrix.extra_tests}}
 
     - name: Build tests + lib
-      working-directory: ${{runner.workspace}}/build
-      run: make -j `sysctl -n hw.ncpu`
+      working-directory: ${{runner.temp}}/build
+      run: |
+        make -j `sysctl -n hw.ncpu`
+        lipo -verify_arch x86_64 tests/SelfTest
 
     - name: Run tests
       env:
           CTEST_OUTPUT_ON_FAILURE: 1
-      working-directory: ${{runner.workspace}}/build
+      working-directory: ${{runner.temp}}/build
       run: ctest -C ${{matrix.build_type}} -j `sysctl -n hw.ncpu`
