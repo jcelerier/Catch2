@@ -433,8 +433,10 @@ TEST_CASE("Failing benchmarks", "[!benchmark][.approvals]") {
         BENCHMARK("Empty benchmark") {};
     }
     SECTION("throw", "Benchmark that throws an exception") {
-        BENCHMARK("Throwing benchmark") {
-            throw "just a plain literal, bleh";
+        BENCHMARK("Throwing benchmark", iteration) {
+            if (iteration == 0) {
+                throw "just a plain literal, bleh";
+            }
         };
     }
     SECTION("assert", "Benchmark that asserts inside") {

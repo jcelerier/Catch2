@@ -4,7 +4,10 @@ on: [push, pull_request]
 
 jobs:
   build:
-    runs-on: macos-14
+    runs-on: xcode-27
+    env:
+      CMAKE_OSX_ARCHITECTURES: arm64
+      MACOSX_DEPLOYMENT_TARGET: '14.0'
     strategy:
       matrix:
         cxx:
@@ -20,25 +23,23 @@ jobs:
     - uses: actions/checkout@v4
 
     - name: Configure build
-      working-directory: ${{runner.workspace}}
       env:
         CXX: ${{matrix.cxx}}
-        CXXFLAGS: ${{matrix.cxxflags}}
       run: |
-        cmake -Bbuild -H$GITHUB_WORKSPACE \
+        cmake -S . -B "$RUNNER_TEMP/build" \
               -DCMAKE_BUILD_TYPE=${{matrix.build_type}} \
               -DCMAKE_CXX_STANDARD=${{matrix.std}} \
               -DCMAKE_CXX_STANDARD_REQUIRED=ON \
               -DCATCH_DEVELOPMENT_BUILD=ON \
               -DCATCH_BUILD_EXAMPLES=${{matrix.examples}} \
-              -DCATCH_BUILD_EXTRA_TESTS=${{matrix.examples}}
+              -DCATCH_BUILD_EXTRA_TESTS=${{matrix.extra_tests}}
 
     - name: Build tests + lib
-      working-directory: ${{runner.workspace}}/build
+      working-directory: ${{runner.temp}}/build
       run: make -j `sysctl -n hw.ncpu`
 
     - name: Run tests
       env:
           CTEST_OUTPUT_ON_FAILURE: 1
-      working-directory: ${{runner.workspace}}/build
+      working-directory: ${{runner.temp}}/build
       run: ctest -C ${{matrix.build_type}} -j `sysctl -n hw.ncpu`
